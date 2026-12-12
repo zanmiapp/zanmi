@@ -373,3 +373,27 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
       if(open.has(d.id)) buildComments(d.id,box);
     });
     if(!shown){const e=document.createElement("p");e.className="empty";e.textContent="Aucune publication pour l’instant. Sois le premier à publier !";list.
+append(e)}
+  }
+
+  onAuthStateChanged(auth,u=>{
+    if(unsub){unsub();unsub=null}
+    if(unsubB){unsubB();unsubB=null}
+    if(unsubI){unsubI();unsubI=null}
+    closeChat();
+    cmap.forEach(f=>f());cmap.clear();open.clear();lastSnap=null;inboxSnap=null;blocked=new Set();
+    if(!u){go("home");return}
+    $("me").textContent=u.displayName||u.email;go("feed");
+    unsubB=onSnapshot(doc(db,"blocks",u.uid),s=>{
+      blocked=new Set(s.exists()?(s.data().list||[]):[]);
+      showBlockBtn();
+      if(lastSnap) render(lastSnap,u.uid);
+      renderInbox();
+    },()=>{});
+    unsubI=onSnapshot(query(collection(db,"conversations"),where("members","array-contains",u.uid)),s=>{inboxSnap=s;renderInbox()},()=>{});
+    unsub=onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc"),limit(50)),s=>render(s,u.uid),()=>err("e-post","Impossible de charger les publications. Vérifie ta connexion."));
+  });
+}
+</script>
+</body>
+</html>
