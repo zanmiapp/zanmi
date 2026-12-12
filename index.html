@@ -29,8 +29,11 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
 .post .who{font-weight:700;margin:0}
 .post .when{color:var(--muted);font-size:.85rem;margin:0 0 .5rem}
 .post .txt{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}
-.row{display:flex;gap:.5rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap}
 .row button{min-height:2.4rem;padding:.3rem .8rem;font-size:.95rem}
+.cbox{margin-top:.75rem}
+.cm{margin:0 0 .5rem;overflow-wrap:anywhere}
+.cbox input{margin:.5rem 0}
 .empty{color:var(--muted);text-align:center}
 [hidden]{display:none!important}
 </style>
@@ -108,6 +111,7 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
 } else {
   const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
   let unsub=null;
+  const cmap=new Map(), open=new Set();
   const msg=c=>({
     "auth/email-already-in-use":"Cet e-mail a déjà un compte. Appuie sur « J’ai déjà un compte ».",
     "auth/invalid-email":"Cet e-mail n’est pas valide. Exemple : nom@gmail.com.",
@@ -141,7 +145,35 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
     }catch(e){err("e-post","Impossible de publier pour l’instant. Réessaie.")}
   });
 
+  function buildComments(id,box){
+    box.textContent="";
+    const cl=document.createElement("div");
+    const inp=document.createElement("input");inp.maxLength=300;inp.placeholder="Écris un commentaire";inp.setAttribute("aria-label","Écris un commentaire");
+    const send=document.createElement("button");send.className="primary";send.textContent="Envoyer";
+    send.addEventListener("click",async()=>{
+      const t=inp.value.trim(),u=auth.currentUser;if(!t||!u)return;
+      try{await addDoc(collection(db,"posts",id,"comments"),{uid:u.uid,name:u.displayName||"Ami",text:t,createdAt:serverTimestamp()});inp.value=""}catch(e){}
+    });
+    box.append(cl,inp,send);
+    const un=onSnapshot(query(collection(db,"posts",id,"comments"),orderBy("createdAt","asc"),limit(50)),s=>{
+      cl.textContent="";
+      s.forEach(c=>{
+        const v=c.data(),p=document.createElement("p");p.className="cm";
+        const b=document.createElement("b");b.textContent=v.name+" ";
+        p.append(b,document.createTextNode(v.text));
+        if(auth.currentUser&&v.uid===auth.currentUser.uid){
+          const x=document.createElement("button");x.className="link";x.textContent="Supprimer";
+          x.addEventListener("click",()=>deleteDoc(doc(db,"posts",id,"comments",c.id)));
+          p.append(" ",x);
+        }
+        cl.append(p);
+      });
+    },()=>{});
+    cmap.set(id,un);
+  }
+
   function render(snap,uid){
+    cmap.forEach(f=>f());cmap.clear();
     const list=$("list");list.textContent="";
     if(snap.empty){const p=document.createElement("p");p.className="empty";p.textContent="Aucune publication pour l’instant. Sois le premier à publier !";list.append(p);return}
     snap.forEach(d=>{
@@ -155,17 +187,26 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
       lb.className=liked?"pink":"";
       lb.addEventListener("click",()=>updateDoc(doc(db,"posts",d.id),{likes:liked?arrayRemove(uid):arrayUnion(uid)}));
       r.append(lb);
+      const box=document.createElement("div");box.className="cbox";
+      const cb=document.createElement("button");cb.textContent="Commentaires";
+      cb.addEventListener("click",()=>{
+        if(open.has(d.id)){open.delete(d.id);const f=cmap.get(d.id);if(f){f();cmap.delete(d.id)}box.textContent=""}
+        else{open.add(d.id);buildComments(d.id,box)}
+      });
+      r.append(cb);
       if(p.uid===uid){
         const del=document.createElement("button");del.textContent="Supprimer";let sure=false;
         del.addEventListener("click",()=>{if(!sure){sure=true;del.textContent="Appuie encore pour supprimer";return}deleteDoc(doc(db,"posts",d.id))});
         r.append(del);
       }
-      card.append(w,t,x,r);list.append(card);
+      card.append(w,t,x,r,box);list.append(card);
+      if(open.has(d.id)) buildComments(d.id,box);
     });
   }
 
   onAuthStateChanged(auth,u=>{
     if(unsub){unsub();unsub=null}
+    cmap.forEach(f=>f());cmap.clear();open.clear();
     if(!u){go("home");return}
     $("me").textContent=u.displayName||u.email;go("feed");
     unsub=onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc"),limit(50)),s=>render(s,u.uid),()=>err("e-post","Impossible de charger les publications. Vérifie ta connexion."));
