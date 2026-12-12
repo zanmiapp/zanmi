@@ -19,10 +19,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .primary{background:var(--blue);color:#fff}
 .pink{color:var(--pink);border-color:var(--pink)}
 .link{background:none;border:0;text-decoration:underline;min-height:0;padding:.5rem 0}
+.nm{background:none;border:0;border-radius:0;padding:0;min-height:0;color:var(--ink);text-align:left}
 label{display:block;font-weight:600;margin:0 0 .3rem}
 input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border:2px solid var(--line);border-radius:.8rem;color:var(--ink);margin-bottom:1rem;background:#fff}
 .err{display:none;margin:0 0 1rem;padding:.8rem 1rem;border-left:4px solid var(--pink);background:#FFF0F5;border-radius:.4rem}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:1rem}
+.okm{border-left-color:var(--blue);background:#EEF3FF}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
 .bar strong{font-size:1.1rem}
 .bar button{min-height:2.5rem;padding:.4rem .9rem}
 .post{border:1px solid var(--line);border-radius:.9rem;padding:1rem;margin-bottom:.9rem}
@@ -35,6 +37,8 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
 .cm{margin:0 0 .5rem;overflow-wrap:anywhere}
 .cbox input{margin:.5rem 0}
 .empty{color:var(--muted);text-align:center}
+.av{width:5rem;height:5rem;border-radius:50%;background:var(--pink);color:#fff;font-size:2rem;font-weight:800;display:grid;place-items:center;margin:0 auto 1rem}
+.bio{text-align:center;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 1.5rem}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -76,19 +80,33 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
 </section>
 
 <section id="v-feed" hidden>
-  <div class="bar"><strong id="me"></strong><button id="do-logout">Se déconnecter</button></div>
+  <div class="bar"><strong id="me"></strong><span><button id="do-me">Mon profil</button> <button id="do-logout">Se déconnecter</button></span></div>
   <p class="err" id="e-post" role="alert"></p>
   <label for="p-text">Quoi de neuf ?</label>
   <textarea id="p-text" rows="3" maxlength="500"></textarea>
   <div class="btns" style="margin-bottom:1.5rem"><button class="primary" id="do-post">Publier</button></div>
   <div id="list"></div>
 </section>
+
+<section id="v-profile" hidden>
+  <button class="link" data-go="feed">Retour</button>
+  <div class="av" id="pf-av" aria-hidden="true"></div>
+  <h2 style="text-align:center" id="pf-name"></h2>
+  <p class="bio" id="pf-bio"></p>
+  <p class="err" id="e-pf" role="alert"></p>
+  <p class="err okm" id="ok-pf" role="status"></p>
+  <div id="pf-edit" hidden>
+    <label for="pf-in">Ta description (150 caractères maximum)</label>
+    <textarea id="pf-in" rows="3" maxlength="150"></textarea>
+    <div class="btns"><button class="primary" id="pf-save">Enregistrer</button></div>
+  </div>
+</section>
 </main>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,updateProfile} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,doc,updateDoc,deleteDoc,arrayUnion,arrayRemove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,doc,getDoc,setDoc,updateDoc,deleteDoc,arrayUnion,arrayRemove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB54h7El-oRFdkeeKJYxf_OfyEFww2Qr4I",
@@ -100,7 +118,7 @@ const firebaseConfig = {
 };
 
 const $ = id => document.getElementById(id);
-const views = ["home","signup","login","feed"];
+const views = ["home","signup","login","feed","profile"];
 function go(n){views.forEach(v=>{$("v-"+v).hidden=(v!==n)});window.scrollTo(0,0)}
 function err(id,t){const e=$(id);e.textContent=t;e.style.display=t?"block":"none"}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{err("e-signup","");err("e-login","");go(b.dataset.go)}));
@@ -121,12 +139,40 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
     "auth/too-many-requests":"Trop d’essais. Attends quelques minutes et réessaie."
   }[c]||"Une erreur est arrivée. Réessaie dans un instant.");
 
+  function nameBtn(uid,name){
+    const b=document.createElement("button");b.className="nm";b.textContent=name;
+    b.addEventListener("click",()=>openProfile(uid,name));return b;
+  }
+
+  async function openProfile(uid,name){
+    err("e-pf","");err("ok-pf","");
+    $("pf-name").textContent=name;$("pf-av").textContent=(name||"?").charAt(0).toUpperCase();
+    $("pf-bio").textContent="";go("profile");
+    let bio="";
+    try{const s=await getDoc(doc(db,"users",uid));if(s.exists()){bio=s.data().bio||"";if(s.data().name){$("pf-name").textContent=s.data().name;$("pf-av").textContent=s.data().name.charAt(0).toUpperCase()}}}
+    catch(e){err("e-pf","Impossible de charger ce profil. Vérifie ta connexion.")}
+    const mine=auth.currentUser&&auth.currentUser.uid===uid;
+    $("pf-bio").textContent=bio||(mine?"":"Pas encore de description.");
+    $("pf-edit").hidden=!mine;
+    if(mine){$("pf-in").value=bio}
+  }
+
+  $("do-me").addEventListener("click",()=>{const u=auth.currentUser;openProfile(u.uid,u.displayName||"Ami")});
+  $("pf-save").addEventListener("click",async()=>{
+    const u=auth.currentUser,bio=$("pf-in").value.trim();
+    try{
+      await setDoc(doc(db,"users",u.uid),{name:u.displayName||"Ami",bio:bio},{merge:true});
+      $("pf-bio").textContent=bio||"";err("e-pf","");err("ok-pf","Profil enregistré.");
+    }catch(e){err("ok-pf","");err("e-pf","Impossible d’enregistrer pour l’instant. Réessaie.")}
+  });
+
   $("do-signup").addEventListener("click",async()=>{
     const name=$("s-name").value.trim(),mail=$("s-mail").value.trim(),pass=$("s-pass").value;
     if(!name) return err("e-signup","Écris ton nom.");
     try{
       const c=await createUserWithEmailAndPassword(auth,mail,pass);
       await updateProfile(c.user,{displayName:name});
+      try{await setDoc(doc(db,"users",c.user.uid),{name:name,bio:""})}catch(e){}
       $("me").textContent=name; err("e-signup","");
     }catch(e){err("e-signup",msg(e.code))}
   });
@@ -159,8 +205,8 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
       cl.textContent="";
       s.forEach(c=>{
         const v=c.data(),p=document.createElement("p");p.className="cm";
-        const b=document.createElement("b");b.textContent=v.name+" ";
-        p.append(b,document.createTextNode(v.text));
+        const b=nameBtn(v.uid,v.name);b.style.fontWeight="700";
+        p.append(b," ",document.createTextNode(v.text));
         if(auth.currentUser&&v.uid===auth.currentUser.uid){
           const x=document.createElement("button");x.className="link";x.textContent="Supprimer";
           x.addEventListener("click",()=>deleteDoc(doc(db,"posts",id,"comments",c.id)));
@@ -179,7 +225,7 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
     snap.forEach(d=>{
       const p=d.data(),liked=(p.likes||[]).includes(uid);
       const card=document.createElement("div");card.className="post";
-      const w=document.createElement("p");w.className="who";w.textContent=p.name;
+      const w=document.createElement("p");w.className="who";w.append(nameBtn(p.uid,p.name));
       const t=document.createElement("p");t.className="when";t.textContent=p.createdAt?p.createdAt.toDate().toLocaleString("fr-FR"):"à l’instant";
       const x=document.createElement("p");x.className="txt";x.textContent=p.text;
       const r=document.createElement("div");r.className="row";
