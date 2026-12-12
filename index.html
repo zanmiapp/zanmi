@@ -13,6 +13,7 @@ h1{font-size:3rem;line-height:1;margin:.5rem 0;text-align:center;letter-spacing:
 h1 b{color:var(--blue)} h1 i{color:var(--pink);font-style:normal}
 h2{font-size:1.35rem;margin:0 0 1rem}
 .tag{text-align:center;font-size:1.1rem;color:var(--muted);margin:0 0 1.5rem}
+.small{font-size:.9rem;color:var(--muted);margin:0 0 1rem}
 .btns{display:grid;gap:.75rem}
 button{font:inherit;font-weight:700;border-radius:.9rem;padding:.85rem 1rem;border:2px solid var(--blue);cursor:pointer;min-height:3rem;background:#fff;color:var(--blue)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
@@ -31,10 +32,12 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
 .post .who{font-weight:700;margin:0}
 .post .when{color:var(--muted);font-size:.85rem;margin:0 0 .5rem}
 .post .txt{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}
-.row{display:flex;gap:.5rem;flex-wrap:wrap}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .row button{min-height:2.4rem;padding:.3rem .8rem;font-size:.95rem}
+.row .link{min-height:0;padding:.3rem .4rem;font-weight:600;font-size:.9rem}
 .cbox{margin-top:.75rem}
 .cm{margin:0 0 .5rem;overflow-wrap:anywhere}
+.cm .link{font-size:.85rem;padding:0 .2rem}
 .cbox input{margin:.5rem 0}
 .empty{color:var(--muted);text-align:center}
 .av{width:5rem;height:5rem;border-radius:50%;background:var(--pink);color:#fff;font-size:2rem;font-weight:800;display:grid;place-items:center;margin:0 auto 1rem}
@@ -60,6 +63,7 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
   <label for="s-name">Ton nom</label><input id="s-name" autocomplete="name" maxlength="40">
   <label for="s-mail">Ton e-mail</label><input id="s-mail" type="email" autocomplete="email" inputmode="email">
   <label for="s-pass">Mot de passe (6 caractères minimum)</label><input id="s-pass" type="password" autocomplete="new-password">
+  <p class="small">En créant un compte, tu promets de rester respectueux. Les publications qui blessent ou menacent peuvent être supprimées.</p>
   <div class="btns">
     <button class="primary" id="do-signup">Créer un compte</button>
     <button class="link" data-go="login">J’ai déjà un compte</button>
@@ -100,6 +104,7 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
     <textarea id="pf-in" rows="3" maxlength="150"></textarea>
     <div class="btns"><button class="primary" id="pf-save">Enregistrer</button></div>
   </div>
+  <div class="btns" id="pf-other" hidden><button class="pink" id="pf-block">Bloquer</button></div>
 </section>
 </main>
 
@@ -128,7 +133,7 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
   document.querySelectorAll("button").forEach(b=>b.disabled=true);
 } else {
   const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-  let unsub=null;
+  let unsub=null, unsubB=null, lastSnap=null, blocked=new Set(), curProfile=null;
   const cmap=new Map(), open=new Set();
   const msg=c=>({
     "auth/email-already-in-use":"Cet e-mail a déjà un compte. Appuie sur « J’ai déjà un compte ».",
@@ -144,8 +149,25 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
     b.addEventListener("click",()=>openProfile(uid,name));return b;
   }
 
+  function reportBtn(kind,postId,cid,target,text){
+    const b=document.createElement("button");b.className="link";b.textContent="Signaler";let sure=false;
+    b.addEventListener("click",async()=>{
+      if(!sure){sure=true;b.textContent="Appuie encore pour signaler";return}
+      try{
+        await addDoc(collection(db,"reports"),{reporter:auth.currentUser.uid,kind:kind,postId:postId,commentId:cid||"",target:target,excerpt:String(text).slice(0,100),createdAt:serverTimestamp()});
+        b.textContent="Signalé";b.disabled=true;
+      }catch(e){b.textContent="Erreur, réessaie";sure=false}
+    });
+    return b;
+  }
+
+  function showBlockBtn(){
+    const b=$("pf-block");
+    b.textContent=curProfile&&blocked.has(curProfile)?"Débloquer":"Bloquer";
+  }
+
   async function openProfile(uid,name){
-    err("e-pf","");err("ok-pf","");
+    err("e-pf","");err("ok-pf","");curProfile=uid;
     $("pf-name").textContent=name;$("pf-av").textContent=(name||"?").charAt(0).toUpperCase();
     $("pf-bio").textContent="";go("profile");
     let bio="";
@@ -154,8 +176,19 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
     const mine=auth.currentUser&&auth.currentUser.uid===uid;
     $("pf-bio").textContent=bio||(mine?"":"Pas encore de description.");
     $("pf-edit").hidden=!mine;
-    if(mine){$("pf-in").value=bio}
+    $("pf-other").hidden=mine;
+    if(mine){$("pf-in").value=bio}else{showBlockBtn()}
   }
+
+  $("pf-block").addEventListener("click",async()=>{
+    const u=auth.currentUser;if(!u||!curProfile)return;
+    const list=new Set(blocked);
+    if(list.has(curProfile)){list.delete(curProfile)}else{list.add(curProfile)}
+    try{
+      await setDoc(doc(db,"blocks",u.uid),{list:Array.from(list)});
+      err("e-pf","");err("ok-pf",list.has(curProfile)?"Utilisateur bloqué. Tu ne vois plus ses publications.":"Utilisateur débloqué.");
+    }catch(e){err("ok-pf","");err("e-pf","Impossible de bloquer pour l’instant. Réessaie.")}
+  });
 
   $("do-me").addEventListener("click",()=>{const u=auth.currentUser;openProfile(u.uid,u.displayName||"Ami")});
   $("pf-save").addEventListener("click",async()=>{
@@ -204,13 +237,17 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
     const un=onSnapshot(query(collection(db,"posts",id,"comments"),orderBy("createdAt","asc"),limit(50)),s=>{
       cl.textContent="";
       s.forEach(c=>{
-        const v=c.data(),p=document.createElement("p");p.className="cm";
+        const v=c.data();
+        if(blocked.has(v.uid)) return;
+        const p=document.createElement("p");p.className="cm";
         const b=nameBtn(v.uid,v.name);b.style.fontWeight="700";
         p.append(b," ",document.createTextNode(v.text));
         if(auth.currentUser&&v.uid===auth.currentUser.uid){
           const x=document.createElement("button");x.className="link";x.textContent="Supprimer";
           x.addEventListener("click",()=>deleteDoc(doc(db,"posts",id,"comments",c.id)));
           p.append(" ",x);
+        } else {
+          p.append(" ",reportBtn("comment",id,c.id,v.uid,v.text));
         }
         cl.append(p);
       });
@@ -219,11 +256,15 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
   }
 
   function render(snap,uid){
+    lastSnap=snap;
     cmap.forEach(f=>f());cmap.clear();
     const list=$("list");list.textContent="";
-    if(snap.empty){const p=document.createElement("p");p.className="empty";p.textContent="Aucune publication pour l’instant. Sois le premier à publier !";list.append(p);return}
+    let shown=0;
     snap.forEach(d=>{
-      const p=d.data(),liked=(p.likes||[]).includes(uid);
+      const p=d.data();
+      if(blocked.has(p.uid)) return;
+      shown++;
+      const liked=(p.likes||[]).includes(uid);
       const card=document.createElement("div");card.className="post";
       const w=document.createElement("p");w.className="who";w.append(nameBtn(p.uid,p.name));
       const t=document.createElement("p");t.className="when";t.textContent=p.createdAt?p.createdAt.toDate().toLocaleString("fr-FR"):"à l’instant";
@@ -244,20 +285,29 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
         const del=document.createElement("button");del.textContent="Supprimer";let sure=false;
         del.addEventListener("click",()=>{if(!sure){sure=true;del.textContent="Appuie encore pour supprimer";return}deleteDoc(doc(db,"posts",d.id))});
         r.append(del);
+      } else {
+        r.append(reportBtn("post",d.id,"",p.uid,p.text));
       }
       card.append(w,t,x,r,box);list.append(card);
       if(open.has(d.id)) buildComments(d.id,box);
     });
+    if(!shown){const e=document.createElement("p");e.className="empty";e.textContent="Aucune publication pour l’instant. Sois le premier à publier !";list.append(e)}
   }
 
   onAuthStateChanged(auth,u=>{
     if(unsub){unsub();unsub=null}
-    cmap.forEach(f=>f());cmap.clear();open.clear();
+    if(unsubB){unsubB();unsubB=null}
+    cmap.forEach(f=>f());cmap.clear();open.clear();lastSnap=null;blocked=new Set();
     if(!u){go("home");return}
     $("me").textContent=u.displayName||u.email;go("feed");
+    unsubB=onSnapshot(doc(db,"blocks",u.uid),s=>{
+      blocked=new Set(s.exists()?(s.data().list||[]):[]);
+      showBlockBtn();
+      if(lastSnap) render(lastSnap,u.uid);
+    },()=>{});
     unsub=onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc"),limit(50)),s=>render(s,u.uid),()=>err("e-post","Impossible de charger les publications. Vérifie ta connexion."));
   });
 }
 </script>
 </body>
-  </html>
+                                                  </html>
