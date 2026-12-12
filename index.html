@@ -42,6 +42,12 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
 .empty{color:var(--muted);text-align:center}
 .av{width:5rem;height:5rem;border-radius:50%;background:var(--pink);color:#fff;font-size:2rem;font-weight:800;display:grid;place-items:center;margin:0 auto 1rem}
 .bio{text-align:center;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 1.5rem}
+.conv{display:block;width:100%;text-align:left;font-weight:400;border:1px solid var(--line);border-radius:.9rem;padding:.8rem 1rem;margin-bottom:.6rem;color:var(--ink)}
+.conv b{display:block}
+.conv span{color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
+.msgs{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0}
+.msg{max-width:80%;padding:.6rem .8rem;border-radius:1rem;overflow-wrap:anywhere;white-space:pre-wrap;background:#EEF3FF;align-self:flex-start}
+.msg.me{align-self:flex-end;background:var(--blue);color:#fff}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -84,7 +90,7 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
 </section>
 
 <section id="v-feed" hidden>
-  <div class="bar"><strong id="me"></strong><span><button id="do-me">Mon profil</button> <button id="do-logout">Se déconnecter</button></span></div>
+  <div class="bar"><strong id="me"></strong><span><button id="do-inbox">Messages</button> <button id="do-me">Mon profil</button> <button id="do-logout">Se déconnecter</button></span></div>
   <p class="err" id="e-post" role="alert"></p>
   <label for="p-text">Quoi de neuf ?</label>
   <textarea id="p-text" rows="3" maxlength="500"></textarea>
@@ -104,14 +110,33 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem .9rem;border
     <textarea id="pf-in" rows="3" maxlength="150"></textarea>
     <div class="btns"><button class="primary" id="pf-save">Enregistrer</button></div>
   </div>
-  <div class="btns" id="pf-other" hidden><button class="pink" id="pf-block">Bloquer</button></div>
+  <div class="btns" id="pf-other" hidden>
+    <button class="primary" id="pf-msg">Envoyer un message</button>
+    <button class="pink" id="pf-block">Bloquer</button>
+  </div>
+</section>
+
+<section id="v-inbox" hidden>
+  <button class="link" data-go="feed">Retour</button>
+  <h2>Messages</h2>
+  <div id="inbox"></div>
+</section>
+
+<section id="v-chat" hidden>
+  <button class="link" id="ch-back">Retour</button>
+  <h2 id="ch-name"></h2>
+  <p class="err" id="e-ch" role="alert"></p>
+  <div class="msgs" id="msgs"></div>
+  <label for="ch-in">Ton message</label>
+  <input id="ch-in" maxlength="1000" autocomplete="off">
+  <div class="btns"><button class="primary" id="ch-send">Envoyer</button></div>
 </section>
 </main>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,updateProfile} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,doc,getDoc,setDoc,updateDoc,deleteDoc,arrayUnion,arrayRemove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,query,orderBy,limit,where,onSnapshot,doc,getDoc,setDoc,updateDoc,deleteDoc,arrayUnion,arrayRemove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB54h7El-oRFdkeeKJYxf_OfyEFww2Qr4I",
@@ -123,7 +148,7 @@ const firebaseConfig = {
 };
 
 const $ = id => document.getElementById(id);
-const views = ["home","signup","login","feed","profile"];
+const views = ["home","signup","login","feed","profile","inbox","chat"];
 function go(n){views.forEach(v=>{$("v-"+v).hidden=(v!==n)});window.scrollTo(0,0)}
 function err(id,t){const e=$(id);e.textContent=t;e.style.display=t?"block":"none"}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{err("e-signup","");err("e-login","");go(b.dataset.go)}));
@@ -133,7 +158,7 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
   document.querySelectorAll("button").forEach(b=>b.disabled=true);
 } else {
   const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-  let unsub=null, unsubB=null, lastSnap=null, blocked=new Set(), curProfile=null;
+  let unsub=null, unsubB=null, unsubI=null, unsubC=null, lastSnap=null, inboxSnap=null, blocked=new Set(), curProfile=null, chat=null;
   const cmap=new Map(), open=new Set();
   const msg=c=>({
     "auth/email-already-in-use":"Cet e-mail a déjà un compte. Appuie sur « J’ai déjà un compte ».",
@@ -162,8 +187,7 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
   }
 
   function showBlockBtn(){
-    const b=$("pf-block");
-    b.textContent=curProfile&&blocked.has(curProfile)?"Débloquer":"Bloquer";
+    $("pf-block").textContent=curProfile&&blocked.has(curProfile)?"Débloquer":"Bloquer";
   }
 
   async function openProfile(uid,name){
@@ -198,6 +222,63 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
       $("pf-bio").textContent=bio||"";err("e-pf","");err("ok-pf","Profil enregistré.");
     }catch(e){err("ok-pf","");err("e-pf","Impossible d’enregistrer pour l’instant. Réessaie.")}
   });
+
+  function convId(a,b){return [a,b].sort().join("_")}
+
+  function closeChat(){if(unsubC){unsubC();unsubC=null}chat=null}
+
+  function openChat(uid,name){
+    const u=auth.currentUser;if(!u)return;
+    closeChat();err("e-ch","");
+    chat={uid:uid,name:name};
+    $("ch-name").textContent=name;$("msgs").textContent="";$("ch-in").value="";
+    go("chat");
+    const id=convId(u.uid,uid);
+    unsubC=onSnapshot(query(collection(db,"conversations",id,"messages"),orderBy("createdAt","asc"),limit(100)),s=>{
+      const box=$("msgs");box.textContent="";
+      s.forEach(m=>{
+        const v=m.data();
+        if(blocked.has(v.uid)) return;
+        const d=document.createElement("div");d.className="msg"+(v.uid===u.uid?" me":"");d.textContent=v.text;box.append(d);
+      });
+      if(!box.childNodes.length){const e=document.createElement("p");e.className="empty";e.textContent="Écris ton premier message.";box.append(e)}
+      window.scrollTo(0,document.body.scrollHeight);
+    },()=>{$("msgs").textContent=""});
+  }
+
+  $("ch-back").addEventListener("click",()=>{closeChat();go("inbox")});
+  $("pf-msg").addEventListener("click",()=>{if(curProfile)openChat(curProfile,$("pf-name").textContent)});
+  $("ch-send").addEventListener("click",async()=>{
+    const u=auth.currentUser,t=$("ch-in").value.trim();
+    if(!u||!chat||!t) return;
+    const id=convId(u.uid,chat.uid),names={};
+    names[u.uid]=u.displayName||"Ami";names[chat.uid]=chat.name;
+    try{
+      await setDoc(doc(db,"conversations",id),{members:[u.uid,chat.uid].sort(),names:names,last:t.slice(0,80),updatedAt:serverTimestamp()},{merge:true});
+      await addDoc(collection(db,"conversations",id,"messages"),{uid:u.uid,text:t,createdAt:serverTimestamp()});
+      $("ch-in").value="";err("e-ch","");
+    }catch(e){err("e-ch","Impossible d’envoyer pour l’instant. Réessaie.")}
+  });
+
+  function renderInbox(){
+    const u=auth.currentUser,box=$("inbox");box.textContent="";
+    if(!u||!inboxSnap) return;
+    const arr=[];
+    inboxSnap.forEach(d=>{
+      const v=d.data(),other=(v.members||[]).find(m=>m!==u.uid);
+      if(!other||blocked.has(other)) return;
+      arr.push({other:other,name:(v.names&&v.names[other])||"Ami",last:v.last||"",t:v.updatedAt?v.updatedAt.toMillis():Date.now()});
+    });
+    arr.sort((x,y)=>y.t-x.t);
+    if(!arr.length){const e=document.createElement("p");e.className="empty";e.textContent="Aucune discussion pour l’instant. Appuie sur le nom de quelqu’un, puis sur « Envoyer un message ».";box.append(e);return}
+    arr.forEach(c=>{
+      const b=document.createElement("button");b.className="conv";
+      const n=document.createElement("b");n.textContent=c.name;
+      const l=document.createElement("span");l.textContent=c.last;
+      b.append(n,l);b.addEventListener("click",()=>openChat(c.other,c.name));box.append(b);
+    });
+  }
+  $("do-inbox").addEventListener("click",()=>{renderInbox();go("inbox")});
 
   $("do-signup").addEventListener("click",async()=>{
     const name=$("s-name").value.trim(),mail=$("s-mail").value.trim(),pass=$("s-pass").value;
@@ -291,23 +372,4 @@ if(firebaseConfig.apiKey.indexOf("REMPLACE")>=0){
       card.append(w,t,x,r,box);list.append(card);
       if(open.has(d.id)) buildComments(d.id,box);
     });
-    if(!shown){const e=document.createElement("p");e.className="empty";e.textContent="Aucune publication pour l’instant. Sois le premier à publier !";list.append(e)}
-  }
-
-  onAuthStateChanged(auth,u=>{
-    if(unsub){unsub();unsub=null}
-    if(unsubB){unsubB();unsubB=null}
-    cmap.forEach(f=>f());cmap.clear();open.clear();lastSnap=null;blocked=new Set();
-    if(!u){go("home");return}
-    $("me").textContent=u.displayName||u.email;go("feed");
-    unsubB=onSnapshot(doc(db,"blocks",u.uid),s=>{
-      blocked=new Set(s.exists()?(s.data().list||[]):[]);
-      showBlockBtn();
-      if(lastSnap) render(lastSnap,u.uid);
-    },()=>{});
-    unsub=onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc"),limit(50)),s=>render(s,u.uid),()=>err("e-post","Impossible de charger les publications. Vérifie ta connexion."));
-  });
-}
-</script>
-</body>
-                                                  </html>
+    if(!shown){const e=document.createElement("p");e.className="empty";e.textContent="Aucune publication pour l’instant. Sois le premier à publier !";list.
