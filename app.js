@@ -30,7 +30,7 @@ const msg=c=>({
 }[c]||"Une erreur est arrivée. Réessaie dans un instant.");
 
 function nameBtn(uid,name){
-  const b=document.createElement("button");b.className="nm";b.textContent=name;
+const b=document.createElement("button");b.className="nm";b.dataset.uid=uid;b.textContent=name;
   b.addEventListener("click",()=>openProfile(uid,name));return b;
 }
 
@@ -52,6 +52,7 @@ function showBlockBtn(){
 
 async function openProfile(uid,name){
   err("e-pf","");err("ok-pf","");curProfile=uid;
+  err("e-pf","");err("ok-pf","");curProfile=uid;$("pf-av").dataset.uid=uid;
   $("pf-name").textContent=name;$("pf-av").textContent=(name||"?").charAt(0).toUpperCase();
   $("pf-bio").textContent="";go("profile");
   let bio="";
