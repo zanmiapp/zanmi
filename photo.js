@@ -1,16 +1,35 @@
 import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const $=id=>document.getElementById(id);
 const auth=getAuth(getApp()),db=getFirestore(getApp());
 const av=$("pf-av");
-let mine=null;
+const cache=new Map();
 
-function paint(){
-  const own=!$("pf-edit").hidden;
-  if(own&&mine){
-    av.style.backgroundImage="url("+mine+")";
+function getPhoto(uid){
+  if(!cache.has(uid)){
+    cache.set(uid,getDoc(doc(db,"users",uid))
+      .then(s=>s.exists()?(s.data().photo||""):"")
+      .catch(()=>""));
+  }
+  return cache.get(uid);
+}
+
+function makeImg(src){
+  const i=document.createElement("img");
+  i.src=src;i.alt="";
+  i.style.cssText="width:1.8rem;height:1.8rem;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:.5rem";
+  return i;
+}
+
+async function paintProfile(){
+  const uid=av.dataset.uid;
+  if(!uid)return;
+  const p=await getPhoto(uid);
+  if(av.dataset.uid!==uid)return;
+  if(p){
+    av.style.backgroundImage="url("+p+")";
     av.style.backgroundSize="cover";
     av.style.backgroundPosition="center";
     av.style.color="transparent";
@@ -19,19 +38,17 @@ function paint(){
     av.style.color="";
   }
 }
-new MutationObserver(paint).observe(av,{childList:true,characterData:true,subtree:true});
-new MutationObserver(paint).observe($("pf-edit"),{attributes:true,attributeFilter:["hidden"]});
 
-onAuthStateChanged(auth,async u=>{
-  mine=null;
-  if(u){
-    try{
-      const s=await getDoc(doc(db,"users",u.uid));
-      if(s.exists())mine=s.data().photo||null;
-    }catch(e){}
-  }
-  paint();
-});
+function decorate(){
+  document.querySelectorAll("button.nm[data-uid]:not([data-ph])").forEach(async b=>{
+    b.dataset.ph="1";
+    const p=await getPhoto(b.dataset.uid);
+    if(p&&b.isConnected)b.prepend(makeImg(p));
+  });
+  paintProfile();
+}
+
+new MutationObserver(decorate).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-uid"]});
 
 const input=document.createElement("input");
 input.type="file";input.accept="image/*";input.style.display="none";
@@ -54,10 +71,20 @@ input.addEventListener("change",async()=>{
     const cur=await getDoc(doc(db,"users",u.uid));
     const bio=cur.exists()?(cur.data().bio||""):"";
     await setDoc(doc(db,"users",u.uid),{name:u.displayName||"Ami",bio:bio,photo:data},{merge:true});
-    mine=data;paint();
+    cache.set(u.uid,Promise.resolve(data));
     btn.textContent="Photo changée";
+    document.querySelectorAll("button.nm[data-uid]").forEach(b=>{
+      if(b.dataset.uid===u.uid){
+        const old=b.querySelector("img");
+        if(old)old.remove();
+        b.prepend(makeImg(data));
+      }
+    });
+    paintProfile();
   }catch(e){
     btn.textContent="Impossible, réessaie";
   }
   input.value="";
 });
+
+decorate();
