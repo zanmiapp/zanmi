@@ -46,6 +46,8 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
 .empty{color:var(--muted);text-align:center}
 .av{width:5.5rem;height:5.5rem;border-radius:50%;background:var(--grad);color:#fff;font-size:2.2rem;font-weight:800;display:grid;place-items:center;margin:0 auto 1rem;box-shadow:0 6px 16px rgba(255,46,147,.25)}
 .bio{text-align:center;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 1.5rem}
+.follow-count{text-align:center;color:var(--muted);font-weight:700;margin:-1rem 0 1rem}
+.follow-badge{display:inline-grid;place-items:center;box-sizing:border-box;width:1.3rem;height:1.3rem;border-radius:50%;background:#1F6BFF;border:2px solid #fff;color:#fff;font-size:.68rem;font-weight:800;margin-left:.3rem;vertical-align:middle}
 .conv{display:block;width:100%;text-align:left;font-weight:400;border:0;border-radius:1.2rem;padding:.9rem 1.1rem;margin-bottom:.6rem;color:var(--ink);box-shadow:0 6px 24px rgba(31,107,255,.08)}
 .conv b{display:block}
 .conv span{color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
@@ -116,6 +118,7 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
   <div class="av" id="pf-av" aria-hidden="true"></div>
   <h2 style="text-align:center" id="pf-name"></h2>
   <p class="bio" id="pf-bio"></p>
+  <p class="follow-count" id="pf-count">0 abonnés · 0 abonnement</p>
   <p class="err" id="e-pf" role="alert"></p>
   <p class="err okm" id="ok-pf" role="status"></p>
   <div id="pf-edit" hidden>
@@ -124,6 +127,7 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
     <div class="btns"><button class="primary" id="pf-save">Enregistrer</button></div>
   </div>
   <div class="btns" id="pf-other" hidden>
+    <button class="primary" id="pf-follow">Suivre</button>
     <button class="primary" id="pf-msg">Envoyer un message</button>
     <button class="pink" id="pf-block">Bloquer</button>
   </div>
@@ -149,5 +153,6 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
 <script type="module" src="reset.js"></script>
 <script type="module" src="photo.js"></script>
 <script type="module" src="badges.js"></script>
+<script type="module" src="followers.js"></script>
 </body>
       </html>
