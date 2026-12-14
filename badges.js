@@ -2,29 +2,7 @@ import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js
 import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const $=id=>document.getElementById(id);
-const auth=getAuth(getApp()),db=getFirestore(getApp());
-const cache=new Map();
-const LIMIT=1000;
-
-function load(uid){
-  if(!cache.has(uid)){
-    cache.set(uid,Promise.all([
-      getDoc(doc(db,"joins",uid)).catch(()=>null),
-      getDoc(doc(db,"badges",uid)).catch(()=>null)
-    ]).then(r=>({
-      first:!!(r[0]&&r[0].exists()&&r[0].data().num<=LIMIT),
-      cert:!!(r[1]&&r[1].exists()&&r[1].data().type==="certifie")
-    })));
-  }
-  return cache.get(uid);
-}
-
-function check(color,title){
-  const c=document.createElement("span");
-  c.title=title;
-  c.textContent="✓";
-  c.style.cssText="display:inline-grid;place-items:center;width:1.1rem;height:1.1rem;border-radius:50%;background:"+color+";color:#fff;font-size:.75rem;font-weight:800;margin-left:.3rem;vertical-align:middle";
+const $=id=>document.getElementById(id);";
   return c;
 }
 
@@ -47,7 +25,7 @@ function decorate(){
   if(uid&&!pn.querySelector(".bd")){
     load(uid).then(i=>{
       if((i.first||i.cert)&&$("pf-av").dataset.uid===uid&&!pn.querySelector(".bd"))pn.append(badges(i));
-    });
+  c.style.cssText="display:inline-grid;place-items:center;box-sizing:border-box;width:1.3rem;height:1.3rem;border-radius:50%;background:"+color+";border:2px solid "+(color==="#FF2E93"?"#1F6BFF":"#fff")+";color:#fff;font-size:.75rem;font-weight:800;margin-left:.3rem;vertical-align:middle";
   }
 }
 
