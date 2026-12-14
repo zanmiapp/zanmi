@@ -94,7 +94,7 @@ function openChat(uid,name){
   $("ch-name").textContent=name;$("msgs").textContent="";$("ch-in").value="";
   go("chat");
   const id=convId(u.uid,uid);
-  unsubC=onSnapshot(query(collection(db,"conversations",id,"messages"),orderBy("createdAt","asc"),limit(100)),s=>{
+  unsubC=onSnapshot(query(collection(db,"conversations",id,"messages"),orderBy("createdAt","asc"),limit(20)),s=>{
     const box=$("msgs");box.textContent="";
     s.forEach(m=>{
       const v=m.data();
@@ -175,7 +175,7 @@ function buildComments(id,box){
     try{await addDoc(collection(db,"posts",id,"comments"),{uid:u.uid,name:u.displayName||"Ami",text:t,createdAt:serverTimestamp()});inp.value=""}catch(e){}
   });
   box.append(cl,inp,send);
-  const un=onSnapshot(query(collection(db,"posts",id,"comments"),orderBy("createdAt","asc"),limit(50)),s=>{
+  const un=onSnapshot(query(collection(db,"posts",id,"comments"),orderBy("createdAt","asc"),limit(20)),s=>{
     cl.textContent="";
     s.forEach(c=>{
       const v=c.data();
@@ -249,6 +249,6 @@ onAuthStateChanged(auth,u=>{
     if(lastSnap) render(lastSnap,u.uid);
     renderInbox();
   },()=>{});
-  unsubI=onSnapshot(query(collection(db,"conversations"),where("members","array-contains",u.uid)),s=>{inboxSnap=s;renderInbox()},()=>{});
-  unsub=onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc"),limit(50)),s=>render(s,u.uid),()=>err("e-post","Impossible de charger les publications. Vérifie ta connexion."));
+  unsubI=onSnapshot(query(collection(db,"conversations"),where("members","array-contains",u.uid),limit(20)),s=>{inboxSnap=s;renderInbox()},()=>{});
+  unsub=onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc"),limit(20)),s=>render(s,u.uid),()=>err("e-post","Impossible de charger les publications. Vérifie ta connexion."));
 });
