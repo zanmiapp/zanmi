@@ -5,7 +5,7 @@ import {getFirestore,doc,getDoc,runTransaction,serverTimestamp} from "https://ww
 const $=id=>document.getElementById(id);
 const auth=getAuth(getApp()),db=getFirestore(getApp());
 const cache=new Map();
-const LIMIT=1000;
+const LIMIT=100;
 
 function status(t){
   let p=$("bd-status");
@@ -21,12 +21,8 @@ function status(t){
 
 function load(uid){
   if(!cache.has(uid)){
-    cache.set(uid,Promise.all([
-      getDoc(doc(db,"joins",uid)).catch(()=>null),
-      getDoc(doc(db,"badges",uid)).catch(()=>null)
-    ]).then(r=>({
-      first:!!(r[0]&&r[0].exists()&&r[0].data().num<=LIMIT),
-      cert:!!(r[1]&&r[1].exists()&&r[1].data().type==="certifie")
+    cache.set(uid,getDoc(doc(db,"joins",uid)).catch(()=>null).then(r=>({
+      certified:!!(r&&r.exists()&&r.data().num<=LIMIT)
     })));
   }
   return cache.get(uid);
@@ -44,8 +40,7 @@ function badges(i){
   const s=document.createElement("span");
   s.className="bd";
   s.style.whiteSpace="nowrap";
-  if(i.first)s.append(check("#FF2E93","#1F6BFF","Un des 1 000 premiers membres de ZANMI"));
-  if(i.cert)s.append(check("#1F6BFF","#fff","Compte certifié par ZANMI"));
+  if(i.certified)s.append(check("#1F6BFF","#fff","Compte certifié : parmi les 100 premiers membres de ZANMI"));
   return s;
 }
 
@@ -53,14 +48,14 @@ function decorate(){
   document.querySelectorAll("button.nm[data-uid]:not([data-bd])").forEach(async b=>{
     b.dataset.bd="1";
     const i=await load(b.dataset.uid);
-    if((i.first||i.cert)&&b.isConnected)b.append(badges(i));
+    if(i.certified&&b.isConnected)b.append(badges(i));
   });
   const av=$("pf-av"),pn=$("pf-name");
   if(!av||!pn)return;
   const uid=av.dataset.uid;
   if(uid&&!pn.querySelector(".bd")){
     load(uid).then(i=>{
-      if((i.first||i.cert)&&av.dataset.uid===uid&&!pn.querySelector(".bd"))pn.append(badges(i));
+      if(i.certified&&av.dataset.uid===uid&&!pn.querySelector(".bd"))pn.append(badges(i));
     });
   }
 }

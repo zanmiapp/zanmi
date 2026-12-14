@@ -8,7 +8,7 @@
 :root{--bg:#F7F5FF;--ink:#13224A;--muted:#5A6684;--blue:#1F6BFF;--pink:#FF2E93;--line:#E1E3F5;--grad:linear-gradient(90deg,#FF2E93,#1F6BFF);color-scheme:light}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;background:radial-gradient(circle at 100% 0,#FFD6EC 0,transparent 45%),radial-gradient(circle at 0 100%,#D5E4FF 0,transparent 45%),var(--bg);background-attachment:fixed;min-height:100vh}
-main{max-width:34rem;margin:0 auto;padding:1rem 1rem 3rem}
+main{max-width:34rem;margin:0 auto;padding:0 0 5.8rem}
 .top{display:flex;align-items:center;gap:.75rem;margin:0 0 1.25rem}
 .top svg{width:3.4rem;height:3.4rem;flex:none}
 .brand{font-size:2.1rem;line-height:1;font-weight:800;letter-spacing:.03em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -52,6 +52,60 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
 .msgs{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0}
 .msg{max-width:80%;padding:.6rem .9rem;border-radius:1.2rem;overflow-wrap:anywhere;white-space:pre-wrap;background:#fff;align-self:flex-start;box-shadow:0 2px 8px rgba(31,107,255,.08)}
 .msg.me{align-self:flex-end;background:var(--grad);color:#fff}
+.share-row{display:flex;gap:.5rem;flex-wrap:wrap;margin:.75rem 0}
+.share-row button{min-height:2.4rem;padding:.3rem .9rem;font-size:.95rem}
+.share-row button:first-child{border-color:var(--pink);color:var(--pink)}
+.share-toast{position:fixed;left:50%;bottom:1rem;z-index:100;transform:translateX(-50%);max-width:calc(100% - 2rem);padding:.75rem 1rem;border-radius:999px;background:var(--ink);color:#fff;box-shadow:0 6px 20px rgba(19,34,74,.25);text-align:center}
+.zanmi-feed-header{position:relative;padding:.85rem 1rem .35rem;display:flex;align-items:center;justify-content:space-between;overflow:hidden}
+.zanmi-feed-header:before{content:"";position:absolute;width:13rem;height:13rem;border-radius:50%;right:-5rem;top:-8rem;background:#FFD7EB;box-shadow:-3rem 2.5rem 0 #FFF1B7}
+.zanmi-logo{display:flex;align-items:center;gap:.55rem;position:relative;z-index:1}
+.zanmi-logo-mark{font-size:2.35rem;line-height:1;color:#FF2E93;font-family:Georgia,serif;font-weight:900}
+.zanmi-logo-copy{line-height:1}
+.zanmi-logo-copy strong{display:block;font-size:1.55rem;letter-spacing:.02em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.zanmi-logo-copy span{font-size:.72rem;color:#34436C;font-style:italic}
+.feed-tools{display:flex;align-items:center;gap:.45rem;position:relative;z-index:1}
+.feed-tools button{width:2.65rem;height:2.65rem;min-height:0;padding:0;border:0;background:#fff;color:var(--ink);box-shadow:0 5px 16px rgba(31,107,255,.12);font-size:1.2rem}
+.feed-avatar{width:2.65rem;height:2.65rem;border-radius:50%;border:3px solid #fff!important;background:var(--grad)!important;color:#fff!important;font-size:.95rem!important;box-shadow:0 5px 16px rgba(255,46,147,.18)!important}
+.feed-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:.15rem;margin:.2rem .45rem .55rem;padding:.25rem;border-radius:1.1rem;background:rgba(255,255,255,.86)}
+.feed-tabs button{min-height:4.25rem;padding:.35rem .1rem;border:0;border-radius:1rem;background:transparent;color:#303F78;font-size:.76rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem}
+.feed-tabs button span{font-size:1.25rem}
+.feed-tabs button.active{background:var(--grad);color:#fff}
+.feed-search{display:flex;align-items:center;gap:.65rem;margin:.25rem .8rem .75rem;height:3.25rem;padding:0 .85rem;border-radius:1rem;background:#fff;box-shadow:0 5px 16px rgba(31,107,255,.09)}
+.feed-search span{color:var(--ink);font-size:1.35rem}
+.feed-search input{height:2.5rem;border:0;margin:0;padding:.45rem 0;background:transparent}
+.composer{display:grid;grid-template-columns:2.7rem 1fr;column-gap:.7rem;margin:.5rem .8rem .75rem;padding:.7rem;border-radius:1.35rem;background:#fff;box-shadow:0 6px 18px rgba(31,107,255,.09)}
+.composer-avatar{width:2.7rem;height:2.7rem;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#fff;font-weight:800}
+.composer-main{min-width:0}
+.composer textarea{height:3.1rem;min-height:3.1rem;max-height:6rem;resize:vertical;border:0;margin:0;padding:.7rem .2rem;background:transparent;color:var(--ink)}
+.composer-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr) 1.35fr;gap:.25rem;margin-top:.55rem}
+.composer-actions button{min-height:2.75rem;padding:.35rem .15rem;border:0;font-size:.72rem;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:.25rem}
+.composer-actions button span{font-size:1.15rem}
+.composer-actions #do-post{background:var(--grad);color:#fff;font-size:.82rem}
+#v-feed{padding:0}
+#v-home,#v-signup,#v-login,#v-profile,#v-inbox,#v-chat{padding:1rem}
+#v-feed .bar{display:none}
+.feed-composer-error{grid-column:1/-1;margin:.25rem 0}
+#list{padding:0 .55rem}
+.post{position:relative;margin:0 .25rem .75rem;padding:.75rem;border-radius:1.35rem;box-shadow:0 5px 16px rgba(31,107,255,.09)}
+.post-head{display:flex;align-items:flex-start;gap:.65rem}
+.post-avatar{width:3.25rem;height:3.25rem;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#fff;font-weight:800}
+.post-meta{min-width:0;flex:1}
+.post .who{font-size:1.02rem;line-height:1.2;margin:.05rem 0 .15rem}
+.post .who .nm{font-size:1.02rem;color:var(--ink);white-space:nowrap}
+.post .who img{width:3.25rem;height:3.25rem;margin:-.55rem .55rem -.55rem -.1rem!important}
+.post .when{font-size:.78rem;margin:0;color:#6471A1}
+.post-menu{border:0;min-height:2rem;padding:.2rem!important;background:transparent!important;color:var(--ink)!important;font-size:1.15rem!important}
+.post .txt{font-size:.98rem;margin:.7rem 0}
+.row{display:grid;grid-template-columns:auto 1fr 1fr;gap:.35rem;align-items:center}
+.row button{min-height:2.75rem;padding:.35rem .55rem!important;font-size:.82rem!important;border:0}
+.row button:first-child{border:2px solid var(--pink);border-radius:999px;background:#fff;color:var(--pink)}
+.row button:nth-child(n+2){background:transparent;color:#303F78;border:0}
+.row .link{font-size:.78rem!important;color:#303F78}
+.bottom-nav{position:fixed;z-index:50;left:50%;bottom:0;width:min(34rem,100%);height:4.7rem;transform:translateX(-50%);display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding:.25rem .25rem env(safe-area-inset-bottom);border-radius:1.5rem 1.5rem 0 0;background:rgba(255,255,255,.96);box-shadow:0 -8px 24px rgba(31,107,255,.12)}
+.bottom-nav button{min-height:4.25rem;padding:.25rem;border:0;background:transparent;color:#303F78;font-size:.72rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.15rem}
+.bottom-nav button span{font-size:1.35rem}
+.bottom-nav button.active{color:var(--pink);border-bottom:3px solid var(--pink)}
+.bottom-nav .nav-create{width:4.25rem;height:4.25rem;min-height:4.25rem;margin:-1.9rem auto .15rem;padding:0;border:0;border-radius:50%;background:var(--grad);color:#fff!important;font-size:2.1rem!important;box-shadow:0 8px 18px rgba(255,46,147,.25)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -71,6 +125,7 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
   <div class="btns">
     <button class="primary" data-go="signup">Créer un compte</button>
     <button class="pink" data-go="login">Se connecter</button>
+    <button class="link" id="home-share">Partager ZANMI</button>
   </div>
 </section>
 
@@ -101,13 +156,34 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
 </section>
 
 <section id="v-feed" hidden>
-  <div class="bar"><strong id="me"></strong><button id="do-inbox">Messages</button> <button id="do-me">Mon profil</button> <button id="do-logout">Se déconnecter</button></div>
-  <div class="card">
-    <p class="err" id="e-post" role="alert"></p>
-    <label for="p-text">Quoi de neuf ?</label>
-    <textarea id="p-text" rows="3" maxlength="500"></textarea>
-    <div class="btns"><button class="primary" id="do-post">Publier</button></div>
+  <div class="zanmi-feed-header">
+    <div class="zanmi-logo"><div class="zanmi-logo-mark">Z</div><div class="zanmi-logo-copy"><strong>ZANMI</strong><span>Ensemble, plus proches ♡</span></div></div>
+    <div class="feed-tools"><button id="feed-search-focus" aria-label="Rechercher">⌕</button><button id="feed-inbox" aria-label="Notifications">♧</button><button class="feed-avatar" id="feed-avatar" aria-label="Profil"></button></div>
   </div>
+  <nav class="feed-tabs" aria-label="Navigation principale">
+    <button class="active"><span>⌂</span>Accueil</button>
+    <button><span>⌾</span>Explorer</button>
+    <button><span>♟</span>Amis</button>
+    <button><span>▥</span>Activité</button>
+    <button><span>•••</span>Plus</button>
+  </nav>
+  <div class="feed-search"><span>⌕</span><input id="feed-search" type="search" placeholder="Rechercher des personnes, des publications..." aria-label="Rechercher"></div>
+  <div class="composer">
+    <div class="composer-avatar" id="composer-avatar"></div>
+    <div class="composer-main">
+      <label for="p-text" hidden>Quoi de neuf ?</label>
+      <textarea id="p-text" rows="2" maxlength="500" placeholder="Quoi de neuf ?"></textarea>
+      <p class="err feed-composer-error" id="e-post" role="alert"></p>
+    </div>
+    <div class="composer-actions">
+      <button type="button"><span>▧</span>Photo</button>
+      <button type="button"><span>◉</span>Vidéo</button>
+      <button type="button"><span>☺</span>Humeur</button>
+      <button type="button"><span>•••</span>Plus</button>
+      <button class="primary" id="do-post" type="button"><span>➤</span>Publier</button>
+    </div>
+  </div>
+  <div class="bar"><strong id="me"></strong><button id="do-inbox">Messages</button> <button id="do-me">Mon profil</button> <button id="do-logout">Se déconnecter</button></div>
   <div id="list"></div>
 </section>
 
@@ -127,6 +203,11 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
     <button class="primary" id="pf-msg">Envoyer un message</button>
     <button class="pink" id="pf-block">Bloquer</button>
   </div>
+  <div class="share-row" id="pf-share">
+    <button class="pink" data-share="native">Partager</button>
+    <button data-share="whatsapp">WhatsApp</button>
+    <button data-share="copy">Copier le lien</button>
+  </div>
 </section>
 
 <section id="v-inbox" hidden>
@@ -144,6 +225,13 @@ input,textarea{width:100%;font:inherit;font-size:1rem;padding:.8rem 1rem;border:
   <input id="ch-in" maxlength="1000" autocomplete="off">
   <div class="btns"><button class="primary" id="ch-send">Envoyer</button></div>
 </section>
+<nav class="bottom-nav" id="bottom-nav" hidden aria-label="Navigation rapide">
+  <button class="active" data-nav="feed"><span>⌂</span>Accueil</button>
+  <button data-nav="explore"><span>⌾</span>Explorer</button>
+  <button class="nav-create" id="nav-create" aria-label="Créer une publication">+</button>
+  <button data-nav="inbox"><span>♧</span>Notifications</button>
+  <button data-nav="profile"><span>♙</span>Profil</button>
+</nav>
 </main>
 <script type="module" src="app.js"></script>
 <script type="module" src="reset.js"></script>
